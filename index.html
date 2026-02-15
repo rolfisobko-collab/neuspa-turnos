@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Turnos - Masajes</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .display-font {
+            font-family: 'Playfair Display', serif;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .animate-fade-in-delay-1 {
+            animation: fadeIn 0.5s ease-out 0.1s both;
+        }
+
+        .animate-fade-in-delay-2 {
+            animation: fadeIn 0.5s ease-out 0.2s both;
+        }
+
+        .animate-fade-in-delay-3 {
+            animation: fadeIn 0.5s ease-out 0.3s both;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 40;
+            transition: opacity 0.3s;
+        }
+
+        .time-slot:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-ripple {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-ripple::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn-ripple:active::after {
+            width: 300px;
+            height: 300px;
+        }
+
+        @media (max-width: 768px) {
+            .mobile-padding {
+                padding: 1rem;
+            }
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-solo {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .badge-ayuda {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, query, where, updateDoc, deleteDoc, doc, orderBy, Timestamp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDJ-gNs1hcJ8kMtwk3x3qC2UJmwwthUoxw",
+            authDomain: "neusagestion-e8562.firebaseapp.com",
+            projectId: "neusagestion-e8562",
+            storageBucket: "neusagestion-e8562.firebasestorage.app",
+            messagingSenderId: "847898679208",
+            appId: "1:847898679208:web:9eada74772bdfbc0d56f9d"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        window.db = db;
+        window.firebaseUtils = {
+            collection,
+            addDoc,
+            getDocs,
+            query,
+            where,
+            updateDoc,
+            deleteDoc,
+            doc,
+            orderBy,
+            Timestamp
+        };
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Iconos SVG
+        const Icons = {
+            Calendar: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+            ),
+            Users: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+            ),
+            UserCheck: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <polyline points="17 11 19 13 23 9"></polyline>
+                </svg>
+            ),
+            BarChart: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="12" y1="20" x2="12" y2="10"></line>
+                    <line x1="18" y1="20" x2="18" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="16"></line>
+                </svg>
+            ),
+            Menu: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            ),
+            X: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            ),
+            Plus: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            ),
+            Package: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line>
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+            ),
+            Check: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            ),
+            DollarSign: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="12" y1="1" x2="12" y2="23"></line>
+                    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+            ),
+            Eye: () => (
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+            ),
+        };
+
+        // Componente Principal
+        function App() {
+            const [currentView, setCurrentView] = useState('calendario');
+            const [sidebarOpen, setSidebarOpen] = useState(false);
+            const [masajistas, setMasajistas] = useState([]);
+            const [clientes, setClientes] = useState([]);
+            const [turnos, setTurnos] = useState([]);
+            const [packs, setPacks] = useState([]);
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                loadData();
+            }, []);
+
+            const loadData = async () => {
+                try {
+                    setLoading(true);
+                    
+                    const masajistasSnap = await window.firebaseUtils.getDocs(
+                        window.firebaseUtils.collection(window.db, 'masajistas')
+                    );
+                    const masajistasData = masajistasSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    setMasajistas(masajistasData);
+
+                    const clientesSnap = await window.firebaseUtils.getDocs(
+                        window.firebaseUtils.collection(window.db, 'clientes')
+                    );
+                    const clientesData = clientesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    setClientes(clientesData);
+
+                    const turnosSnap = await window.firebaseUtils.getDocs(
+                        window.firebaseUtils.collection(window.db, 'turnos')
+                    );
+                    const turnosData = turnosSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    setTurnos(turnosData);
+
+                    const packsSnap = await window.firebaseUtils.getDocs(
+                        window.firebaseUtils.collection(window.db, 'packs')
+                    );
+                    const packsData = packsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    setPacks(packsData);
+
+                    setLoading(false);
+                } catch (error) {
+                    console.error('Error cargando datos:', error);
+                    setLoading(false);
+                }
+            };
+
+            const menuItems = [
+                { id: 'calendario', icon: Icons.Calendar, label: 'Calendario' },
+                { id: 'masajistas', icon: Icons.UserCheck, label: 'Masajistas' },
+                { id: 'clientes', icon: Icons.Users, label: 'Clientes' },
+                { id: 'estadisticas', icon: Icons.BarChart, label: 'Estadísticas' },
+            ];
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+                    {sidebarOpen && (
+                        <div 
+                            className="sidebar-overlay md:hidden"
+                            onClick={() => setSidebarOpen(false)}
+                        />
+                    )}
+
+                    <div className={`fixed md:relative z-50 h-full transition-transform duration-300 ${
+                        sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+                    }`}>
+                        <div className="glass w-64 h-full shadow-2xl flex flex-col">
+                            <div className="p-6 border-b border-purple-100">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h1 className="display-font text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                                            NeuSpa
+                                        </h1>
+                                        <p className="text-xs text-gray-500 mt-1">Gestión de Turnos</p>
+                                    </div>
+                                    <button 
+                                        onClick={() => setSidebarOpen(false)}
+                                        className="md:hidden text-gray-500 hover:text-gray-700"
+                                    >
+                                        <Icons.X />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <nav className="flex-1 p-4 space-y-2">
+                                {menuItems.map((item, index) => (
+                                    <button
+                                        key={item.id}
+                                        onClick={() => {
+                                            setCurrentView(item.id);
+                                            setSidebarOpen(false);
+                                        }}
+                                        className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200 animate-fade-in-delay-${index + 1} ${
+                                            currentView === item.id
+                                                ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg'
+                                                : 'text-gray-700 hover:bg-purple-50'
+                                        }`}
+                                    >
+                                        <item.icon />
+                                        <span className="font-medium">{item.label}</span>
+                                    </button>
+                                ))}
+                            </nav>
+
+                            <div className="p-4 border-t border-purple-100">
+                                <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl p-4">
+                                    <p className="text-xs text-gray-600 font-medium">Total Turnos Hoy</p>
+                                    <p className="text-2xl font-bold text-purple-600 mt-1">
+                                        {turnos.filter(t => {
+                                            if (!t.fecha) return false;
+                                            const turnoDate = t.fecha.toDate ? t.fecha.toDate() : new Date(t.fecha);
+                                            const today = new Date();
+                                            return turnoDate.toDateString() === today.toDateString();
+                                        }).length}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 flex flex-col overflow-hidden">
+                        <div className="glass md:hidden p-4 flex items-center justify-between shadow-lg">
+                            <button 
+                                onClick={() => setSidebarOpen(true)}
+                                className="text-purple-600 hover:text-purple-700"
+                            >
+                                <Icons.Menu />
+                            </button>
+                            <h1 className="display-font text-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                                NeuSpa
+                            </h1>
+                            <div className="w-6"></div>
+                        </div>
+
+                        <div className="flex-1 overflow-auto p-4 md:p-8">
+                            {loading ? (
+                                <div className="flex items-center justify-center h-full">
+                                    <div className="text-center">
+                                        <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-purple-600 mx-auto"></div>
+                                        <p className="mt-4 text-gray-600 font-medium">Cargando...</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    {currentView === 'calendario' && (
+                                        <CalendarioView 
+                                            turnos={turnos}
+                                            masajistas={masajistas}
+                                            clientes={clientes}
+                                            onReload={loadData}
+                                        />
+                                    )}
+                                    {currentView === 'masajistas' && (
+                                        <MasajistasView 
+                                            masajistas={masajistas}
+                                            turnos={turnos}
+                                            onReload={loadData}
+                                        />
+                                    )}
+                                    {currentView === 'clientes' && (
+                                        <ClientesView 
+                                            clientes={clientes}
+                                            turnos={turnos}
+                                            packs={packs}
+                                            onReload={loadData}
+                                        />
+                                    )}
+                                    {currentView === 'estadisticas' && (
+                                        <EstadisticasView 
+                                            turnos={turnos}
+                                            masajistas={masajistas}
+                                            clientes={clientes}
+                                        />
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Vista de Calendario
+        function CalendarioView({ turnos, masajistas, clientes, onReload }) {
+            const [selectedDate, setSelectedDate] = useState(new Date());
+            const [showModal, setShowModal] = useState(false);
+            const [selectedSlot, setSelectedSlot] = useState(null);
+            const [formData, setFormData] = useState({
+                masajistaIds: [],
+                clienteId: ''
+            });
+
+            const horas = [7, ...Array.from({ length: 14 }, (_, i) => i + 8), 21];
+
+            const getTurnosDelDia = () => {
+                return turnos.filter(turno => {
+                    if (!turno.fecha) return false;
+                    const turnoDate = turno.fecha.toDate ? turno.fecha.toDate() : new Date(turno.fecha);
+                    return turnoDate.toDateString() === selectedDate.toDateString();
+                });
+            };
+
+            const handleCancelarTurno = async (turno) => {
+                if (!confirm(`¿Estás seguro de que quieres cancelar el turno de ${clientes.find(c => c.id === turno.clienteId)?.nombre || 'N/A'}?`)) {
+                    return;
+                }
+                
+                try {
+                    // Eliminar el turno
+                    await window.firebaseUtils.deleteDoc(
+                        window.firebaseUtils.doc(window.db, 'turnos', turno.id)
+                    );
+                    
+                    // Devolver el masaje al cliente
+                    const clienteRef = window.firebaseUtils.doc(window.db, 'clientes', turno.clienteId);
+                    const cliente = clientes.find(c => c.id === turno.clienteId);
+                    await window.firebaseUtils.updateDoc(clienteRef, {
+                        masajesDisponibles: (cliente.masajesDisponibles || 0) + 1,
+                        totalMasajes: Math.max(0, (cliente.totalMasajes || 0) - 1)
+                    });
+                    
+                    // Restar las estadísticas de los masajistas
+                    const masajistasDelTurno = getMasajistasDelTurno(turno);
+                    for (const masajista of masajistasDelTurno) {
+                        const masajistaRef = window.firebaseUtils.doc(window.db, 'masajistas', masajista.id);
+                        
+                        if (turno.conAyuda) {
+                            await window.firebaseUtils.updateDoc(masajistaRef, {
+                                masajesConAyuda: Math.max(0, (masajista.masajesConAyuda || 0) - 1)
+                            });
+                        } else {
+                            await window.firebaseUtils.updateDoc(masajistaRef, {
+                                masajesSolo: Math.max(0, (masajista.masajesSolo || 0) - 1)
+                            });
+                        }
+                    }
+                    
+                    onReload();
+                } catch (error) {
+                    console.error('Error cancelando turno:', error);
+                    alert('Error al cancelar el turno');
+                }
+            };
+
+            const handleSlotClick = (hora) => {
+                setSelectedSlot(hora);
+                setShowModal(true);
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                
+                if (formData.masajistaIds.length === 0) {
+                    alert('Debes seleccionar al menos un masajista');
+                    return;
+                }
+                
+                const cliente = clientes.find(c => c.id === formData.clienteId);
+                if (!cliente) {
+                    alert('Cliente no encontrado');
+                    return;
+                }
+
+                if ((cliente.masajesDisponibles || 0) <= 0) {
+                    alert('El cliente no tiene masajes disponibles. Por favor, agregue un pack primero.');
+                    return;
+                }
+
+                try {
+                    const horaInicio = `${selectedSlot.toString().padStart(2, '0')}:00`;
+                    const horaFinNum = selectedSlot + 1;
+                    const horaFin = `${horaFinNum.toString().padStart(2, '0')}:00`;
+
+                    const esConAyuda = formData.masajistaIds.length === 2;
+
+                    await window.firebaseUtils.addDoc(
+                        window.firebaseUtils.collection(window.db, 'turnos'),
+                        {
+                            fecha: window.firebaseUtils.Timestamp.fromDate(selectedDate),
+                            horaInicio,
+                            horaFin,
+                            masajistaIds: formData.masajistaIds,
+                            clienteId: formData.clienteId,
+                            conAyuda: esConAyuda,
+                            duracion: 60,
+                            estado: 'confirmado',
+                            createdAt: window.firebaseUtils.Timestamp.now()
+                        }
+                    );
+
+                    // Actualizar estadísticas de cada masajista
+                    for (const masajistaId of formData.masajistaIds) {
+                        const masajistaRef = window.firebaseUtils.doc(window.db, 'masajistas', masajistaId);
+                        const masajista = masajistas.find(m => m.id === masajistaId);
+                        
+                        if (esConAyuda) {
+                            await window.firebaseUtils.updateDoc(masajistaRef, {
+                                masajesConAyuda: (masajista.masajesConAyuda || 0) + 1
+                            });
+                        } else {
+                            await window.firebaseUtils.updateDoc(masajistaRef, {
+                                masajesSolo: (masajista.masajesSolo || 0) + 1
+                            });
+                        }
+                    }
+
+                    const clienteRef = window.firebaseUtils.doc(window.db, 'clientes', formData.clienteId);
+                    await window.firebaseUtils.updateDoc(clienteRef, {
+                        masajesDisponibles: (cliente.masajesDisponibles || 0) - 1,
+                        totalMasajes: (cliente.totalMasajes || 0) + 1
+                    });
+
+                    setShowModal(false);
+                    setFormData({
+                        masajistaIds: [],
+                        clienteId: ''
+                    });
+                    onReload();
+                } catch (error) {
+                    console.error('Error creando turno:', error);
+                    alert('Error al crear el turno');
+                }
+            };
+
+            const cambiarDia = (dias) => {
+                const newDate = new Date(selectedDate);
+                newDate.setDate(newDate.getDate() + dias);
+                setSelectedDate(newDate);
+            };
+
+            const turnosDelDia = getTurnosDelDia();
+
+            const getMasajistasDelTurno = (turno) => {
+                if (!turno) return [];
+                if (turno.masajistaIds) {
+                    return turno.masajistaIds.map(id => masajistas.find(m => m.id === id)).filter(Boolean);
+                }
+                // Compatibilidad con datos antiguos
+                const masajista = masajistas.find(m => m.id === turno.majajistaId);
+                return masajista ? [masajista] : [];
+            };
+
+            return (
+                <div className="animate-fade-in">
+                    <div className="glass rounded-2xl shadow-xl p-6 mb-6">
+                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                            <div>
+                                <h2 className="text-3xl font-bold text-gray-800">Calendario de Turnos</h2>
+                                <p className="text-gray-500 mt-1">Gestiona los turnos del día</p>
+                            </div>
+                            
+                            <div className="flex items-center gap-3">
+                                <button 
+                                    onClick={() => cambiarDia(-1)}
+                                    className="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors btn-ripple"
+                                >
+                                    ← Anterior
+                                </button>
+                                <div className="bg-gradient-to-r from-purple-50 to-pink-50 px-6 py-2 rounded-lg">
+                                    <p className="text-sm text-gray-600 font-medium">
+                                        {selectedDate.toLocaleDateString('es-AR', { 
+                                            weekday: 'long', 
+                                            year: 'numeric', 
+                                            month: 'long', 
+                                            day: 'numeric' 
+                                        })}
+                                    </p>
+                                </div>
+                                <button 
+                                    onClick={() => cambiarDia(1)}
+                                    className="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors btn-ripple"
+                                >
+                                    Siguiente →
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-3 md:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {horas.map(hora => {
+                            const turnoEnHora = turnosDelDia.find(t => {
+                                const horaInicio = parseInt(t.horaInicio.split(':')[0]);
+                                return horaInicio === hora;
+                            });
+
+                            return (
+                                <div
+                                    key={hora}
+                                    onClick={() => !turnoEnHora && handleSlotClick(hora)}
+                                    className={`time-slot glass rounded-xl p-4 transition-all duration-200 ${
+                                        turnoEnHora 
+                                            ? 'bg-gradient-to-br from-purple-500 to-pink-500 text-white' 
+                                            : 'hover:shadow-lg hover:scale-105 cursor-pointer'
+                                    }`}
+                                >
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-lg font-bold">
+                                            {hora.toString().padStart(2, '0')}:00
+                                        </span>
+                                        {!turnoEnHora && (
+                                            <Icons.Plus />
+                                        )}
+                                        {turnoEnHora && (
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleCancelarTurno(turnoEnHora);
+                                                }}
+                                                className="p-1 bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
+                                                title="Cancelar turno"
+                                            >
+                                                <Icons.X />
+                                            </button>
+                                        )}
+                                    </div>
+                                    {turnoEnHora ? (
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-medium">
+                                                {getMasajistasDelTurno(turnoEnHora).map(m => m.nombre).join(' + ') || 'N/A'}
+                                            </p>
+                                            <p className="text-xs opacity-90">
+                                                {clientes.find(c => c.id === turnoEnHora.clienteId)?.nombre || 'N/A'}
+                                            </p>
+                                            <div className="mt-2">
+                                                <span className={turnoEnHora.conAyuda ? 'badge badge-ayuda' : 'badge badge-solo'}>
+                                                    {turnoEnHora.conAyuda ? 'Con Ayuda' : 'Solo'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p className="text-sm text-gray-500">Disponible</p>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="glass rounded-2xl p-6 max-w-md w-full animate-fade-in">
+                                <h3 className="text-2xl font-bold text-gray-800 mb-4">
+                                    Nuevo Turno - {selectedSlot}:00hs
+                                </h3>
+                                <form onSubmit={handleSubmit} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Cliente
+                                        </label>
+                                        <select
+                                            value={formData.clienteId}
+                                            onChange={(e) => setFormData({...formData, clienteId: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        >
+                                            <option value="">Seleccionar...</option>
+                                            {clientes.map(c => (
+                                                <option key={c.id} value={c.id}>
+                                                    {c.nombre} - {c.masajesDisponibles || 0} masajes disponibles
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {formData.clienteId && (
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                ⚠️ Se descontará 1 masaje del saldo del cliente
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Masajistas (máximo 2)
+                                        </label>
+                                        <div className="space-y-2">
+                                            {masajistas.map(masajista => (
+                                                <label key={masajista.id} className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:bg-purple-50 cursor-pointer transition-colors">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={formData.masajistaIds.includes(masajista.id)}
+                                                        onChange={(e) => {
+                                                            if (e.target.checked) {
+                                                                if (formData.masajistaIds.length < 2) {
+                                                                    setFormData({...formData, masajistaIds: [...formData.masajistaIds, masajista.id]});
+                                                                } else {
+                                                                    alert('Máximo 2 masajistas por turno');
+                                                                }
+                                                            } else {
+                                                                setFormData({...formData, masajistaIds: formData.masajistaIds.filter(id => id !== masajista.id)});
+                                                            }
+                                                        }}
+                                                        className="w-5 h-5 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+                                                    />
+                                                    <div className="flex-1">
+                                                        <span className="font-medium text-gray-800">{masajista.nombre}</span>
+                                                        <div className="text-xs text-gray-500">
+                                                            Solo: {masajista.masajesSolo || 0} | Con Ayuda: {masajista.masajesConAyuda || 0}
+                                                        </div>
+                                                    </div>
+                                                </label>
+                                            ))}
+                                        </div>
+                                        {formData.masajistaIds.length === 0 && (
+                                            <p className="text-xs text-red-500 mt-1">
+                                                ⚠️ Debes seleccionar al menos 1 masajista
+                                            </p>
+                                        )}
+                                        {formData.masajistaIds.length === 2 && (
+                                            <p className="text-xs text-green-600 mt-1">
+                                                ✅ Masaje con ayuda - ambos masajistas recibirán crédito
+                                            </p>
+                                        )}
+                                        {formData.masajistaIds.length === 1 && (
+                                            <p className="text-xs text-blue-600 mt-1">
+                                                💆 Masaje individual
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div className="flex gap-3 pt-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowModal(false)}
+                                            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:from-purple-600 hover:to-pink-600 transition-all btn-ripple"
+                                        >
+                                            Crear Turno
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Vista de Masajistas con historial detallado
+        function MasajistasView({ masajistas, turnos, onReload }) {
+            const [showModal, setShowModal] = useState(false);
+            const [showHistorialModal, setShowHistorialModal] = useState(false);
+            const [selectedMasajista, setSelectedMasajista] = useState(null);
+            const [formData, setFormData] = useState({
+                nombre: '',
+                telefono: '',
+                email: ''
+            });
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                
+                // Prevenir múltiples envíos
+                const submitButton = e.target.querySelector('button[type="submit"]');
+                if (submitButton.disabled) return;
+                submitButton.disabled = true;
+                
+                try {
+                    await window.firebaseUtils.addDoc(
+                        window.firebaseUtils.collection(window.db, 'masajistas'),
+                        {
+                            ...formData,
+                            masajesSolo: 0,
+                            masajesConAyuda: 0,
+                            activo: true,
+                            createdAt: window.firebaseUtils.Timestamp.now()
+                        }
+                    );
+                    setShowModal(false);
+                    setFormData({ nombre: '', telefono: '', email: '' });
+                    onReload();
+                } catch (error) {
+                    console.error('Error creando masajista:', error);
+                    alert('Error al crear masajista');
+                } finally {
+                    submitButton.disabled = false;
+                }
+            };
+
+            const verHistorial = (masajista) => {
+                setSelectedMasajista(masajista);
+                setShowHistorialModal(true);
+            };
+
+            const getMasajesDelMasajista = (majajistaId) => {
+                return turnos.filter(t => t.majajistaId === majajistaId);
+            };
+
+            const eliminarMasajista = async (masajistaId) => {
+                if (!confirm('¿Estás seguro de que quieres eliminar este masajista? Esta acción no se puede deshacer.')) {
+                    return;
+                }
+                
+                try {
+                    // Verificar si tiene turnos asignados
+                    const turnosDelMasajista = getMasajesDelMasajista(masajistaId);
+                    if (turnosDelMasajista.length > 0) {
+                        alert('No se puede eliminar este masajista porque tiene turnos asignados. Primero elimina o reasigna sus turnos.');
+                        return;
+                    }
+                    
+                    await window.firebaseUtils.deleteDoc(
+                        window.firebaseUtils.doc(window.db, 'masajistas', masajistaId)
+                    );
+                    onReload();
+                } catch (error) {
+                    console.error('Error eliminando masajista:', error);
+                    alert('Error al eliminar masajista');
+                }
+            };
+
+            return (
+                <div className="animate-fade-in">
+                    <div className="glass rounded-2xl shadow-xl p-6 mb-6">
+                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                            <div>
+                                <h2 className="text-3xl font-bold text-gray-800">Masajistas</h2>
+                                <p className="text-gray-500 mt-1">Gestiona tu equipo y sus estadísticas</p>
+                            </div>
+                            <button
+                                onClick={() => setShowModal(true)}
+                                className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg btn-ripple"
+                            >
+                                <Icons.Plus />
+                                Nuevo Masajista
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-4 md:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                        {masajistas.map((masajista, index) => {
+                            const totalMasajes = (masajista.masajesSolo || 0) + (masajista.masajesConAyuda || 0);
+
+                            return (
+                                <div 
+                                    key={masajista.id}
+                                    className={`glass rounded-xl p-6 hover:shadow-xl transition-all duration-200 animate-fade-in-delay-${(index % 3) + 1}`}
+                                >
+                                    <div className="flex items-start justify-between mb-4">
+                                        <div className="w-16 h-16 bg-gradient-to-br from-purple-400 to-pink-400 rounded-full flex items-center justify-center text-white text-2xl font-bold">
+                                            {masajista.nombre.charAt(0)}
+                                        </div>
+                                        <div className="flex items-center gap-2 bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium">
+                                            <Icons.Check />
+                                            Activo
+                                        </div>
+                                    </div>
+                                    
+                                    <h3 className="text-xl font-bold text-gray-800 mb-2">{masajista.nombre}</h3>
+                                    
+                                    <div className="space-y-2 text-sm text-gray-600 mb-4">
+                                        <p>📧 {masajista.email}</p>
+                                        <p>📱 {masajista.telefono}</p>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-3 mb-4">
+                                        <div className="bg-purple-50 rounded-lg p-3 text-center">
+                                            <p className="text-xs text-gray-600 mb-1">Solo</p>
+                                            <p className="text-2xl font-bold text-purple-600">
+                                                {masajista.masajesSolo || 0}
+                                            </p>
+                                        </div>
+                                        <div className="bg-pink-50 rounded-lg p-3 text-center">
+                                            <p className="text-xs text-gray-600 mb-1">Con Ayuda</p>
+                                            <p className="text-2xl font-bold text-pink-600">
+                                                {masajista.masajesConAyuda || 0}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-gray-200 pt-4">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-sm text-gray-600">Total Masajes</span>
+                                            <span className="text-xl font-bold text-purple-600">{totalMasajes}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-2 mt-4">
+                                        <button
+                                            onClick={() => verHistorial(masajista)}
+                                            className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                                        >
+                                            <Icons.Eye />
+                                            Ver Historial
+                                        </button>
+                                        <button
+                                            onClick={() => eliminarMasajista(masajista.id)}
+                                            className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+                                            title="Eliminar masajista"
+                                        >
+                                            <Icons.X />
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {masajistas.length === 0 && (
+                        <div className="glass rounded-xl p-12 text-center">
+                            <div className="text-6xl mb-4">💆</div>
+                            <h3 className="text-xl font-bold text-gray-800 mb-2">No hay masajistas registrados</h3>
+                            <p className="text-gray-600">Agrega tu primer masajista para comenzar</p>
+                        </div>
+                    )}
+
+                    {/* Modal para crear masajista */}
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="glass rounded-2xl p-6 max-w-md w-full animate-fade-in">
+                                <h3 className="text-2xl font-bold text-gray-800 mb-4">Nuevo Masajista</h3>
+                                <form onSubmit={handleSubmit} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Nombre Completo</label>
+                                        <input
+                                            type="text"
+                                            value={formData.nombre}
+                                            onChange={(e) => setFormData({...formData, nombre: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Teléfono</label>
+                                        <input
+                                            type="tel"
+                                            value={formData.telefono}
+                                            onChange={(e) => setFormData({...formData, telefono: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                        <input
+                                            type="email"
+                                            value={formData.email}
+                                            onChange={(e) => setFormData({...formData, email: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="flex gap-3 pt-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowModal(false)}
+                                            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:from-purple-600 hover:to-pink-600 transition-all btn-ripple"
+                                        >
+                                            Crear
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Modal de Historial */}
+                    {showHistorialModal && selectedMasajista && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="glass rounded-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto animate-fade-in">
+                                <div className="flex items-center justify-between mb-6">
+                                    <h3 className="text-2xl font-bold text-gray-800">
+                                        Historial de {selectedMasajista.nombre}
+                                    </h3>
+                                    <button
+                                        onClick={() => setShowHistorialModal(false)}
+                                        className="text-gray-500 hover:text-gray-700"
+                                    >
+                                        <Icons.X />
+                                    </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4 mb-6">
+                                    <div className="bg-purple-50 rounded-lg p-4 text-center">
+                                        <p className="text-sm text-gray-600 mb-1">Masajes Solo</p>
+                                        <p className="text-3xl font-bold text-purple-600">
+                                            {selectedMasajista.masajesSolo || 0}
+                                        </p>
+                                    </div>
+                                    <div className="bg-pink-50 rounded-lg p-4 text-center">
+                                        <p className="text-sm text-gray-600 mb-1">Con Ayuda</p>
+                                        <p className="text-3xl font-bold text-pink-600">
+                                            {selectedMasajista.masajesConAyuda || 0}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <h4 className="font-semibold text-gray-800">Turnos Realizados</h4>
+                                    {getMasajesDelMasajista(selectedMasajista.id)
+                                        .sort((a, b) => {
+                                            const dateA = a.fecha.toDate ? a.fecha.toDate() : new Date(a.fecha);
+                                            const dateB = b.fecha.toDate ? b.fecha.toDate() : new Date(b.fecha);
+                                            return dateB - dateA;
+                                        })
+                                        .map(turno => {
+                                            const turnoDate = turno.fecha.toDate ? turno.fecha.toDate() : new Date(turno.fecha);
+                                            
+                                            return (
+                                                <div key={turno.id} className="bg-gray-50 rounded-lg p-4">
+                                                    <div className="flex items-center justify-between">
+                                                        <div>
+                                                            <p className="font-medium text-gray-800">
+                                                                {turnoDate.toLocaleDateString('es-AR')} - {turno.horaInicio}
+                                                            </p>
+                                                            <p className="text-sm text-gray-600">
+                                                                Duración: {turno.duracion} min
+                                                            </p>
+                                                        </div>
+                                                        <span className={turno.conAyuda ? 'badge badge-ayuda' : 'badge badge-solo'}>
+                                                            {turno.conAyuda ? 'Con Ayuda' : 'Solo'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    {getMasajesDelMasajista(selectedMasajista.id).length === 0 && (
+                                        <p className="text-center text-gray-500 py-8">No hay turnos registrados</p>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Vista de Clientes con sistema de packs personalizables
+        function ClientesView({ clientes, turnos, packs, onReload }) {
+            const [showModal, setShowModal] = useState(false);
+            const [showPackModal, setShowPackModal] = useState(false);
+            const [showHistorialModal, setShowHistorialModal] = useState(false);
+            const [selectedCliente, setSelectedCliente] = useState(null);
+            const [formData, setFormData] = useState({
+                nombre: '',
+                telefono: '',
+                email: ''
+            });
+            const [packData, setPackData] = useState({
+                clienteId: '',
+                nombrePack: '',
+                cantidadMasajes: ''
+            });
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    await window.firebaseUtils.addDoc(
+                        window.firebaseUtils.collection(window.db, 'clientes'),
+                        {
+                            ...formData,
+                            masajesDisponibles: 0,
+                            totalMasajes: 0,
+                            fechaRegistro: window.firebaseUtils.Timestamp.now()
+                        }
+                    );
+                    setShowModal(false);
+                    setFormData({ nombre: '', telefono: '', email: '' });
+                    onReload();
+                } catch (error) {
+                    console.error('Error creando cliente:', error);
+                    alert('Error al crear cliente');
+                }
+            };
+
+            const handlePackSubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    // Crear registro del pack
+                    await window.firebaseUtils.addDoc(
+                        window.firebaseUtils.collection(window.db, 'packs'),
+                        {
+                            clienteId: packData.clienteId,
+                            nombrePack: packData.nombrePack,
+                            cantidadMasajes: parseInt(packData.cantidadMasajes),
+                            fechaCompra: window.firebaseUtils.Timestamp.now()
+                        }
+                    );
+
+                    // Actualizar cliente
+                    const clienteRef = window.firebaseUtils.doc(window.db, 'clientes', packData.clienteId);
+                    const cliente = clientes.find(c => c.id === packData.clienteId);
+                    
+                    await window.firebaseUtils.updateDoc(clienteRef, {
+                        masajesDisponibles: (cliente.masajesDisponibles || 0) + parseInt(packData.cantidadMasajes)
+                    });
+
+                    setShowPackModal(false);
+                    setPackData({ clienteId: '', nombrePack: '', cantidadMasajes: '' });
+                    onReload();
+                } catch (error) {
+                    console.error('Error agregando pack:', error);
+                    alert('Error al agregar pack');
+                }
+            };
+
+            const verHistorial = (cliente) => {
+                setSelectedCliente(cliente);
+                setShowHistorialModal(true);
+            };
+
+            const getTurnosDelCliente = (clienteId) => {
+                return turnos.filter(t => t.clienteId === clienteId);
+            };
+
+            const getPacksDelCliente = (clienteId) => {
+                return packs.filter(p => p.clienteId === clienteId);
+            };
+
+            const eliminarCliente = async (clienteId) => {
+                const cliente = clientes.find(c => c.id === clienteId);
+                if (!confirm(`¿Estás seguro de que quieres eliminar al cliente ${cliente?.nombre}? Esta acción no se puede deshacer.`)) {
+                    return;
+                }
+                
+                try {
+                    // Verificar si tiene turnos asignados
+                    const turnosDelCliente = getTurnosDelCliente(clienteId);
+                    if (turnosDelCliente.length > 0) {
+                        alert('No se puede eliminar este cliente porque tiene turnos asignados. Primero cancela sus turnos.');
+                        return;
+                    }
+                    
+                    // Eliminar todos los packs del cliente
+                    const packsDelCliente = getPacksDelCliente(clienteId);
+                    for (const pack of packsDelCliente) {
+                        await window.firebaseUtils.deleteDoc(
+                            window.firebaseUtils.doc(window.db, 'packs', pack.id)
+                        );
+                    }
+                    
+                    // Eliminar el cliente
+                    await window.firebaseUtils.deleteDoc(
+                        window.firebaseUtils.doc(window.db, 'clientes', clienteId)
+                    );
+                    
+                    onReload();
+                } catch (error) {
+                    console.error('Error eliminando cliente:', error);
+                    alert('Error al eliminar cliente');
+                }
+            };
+
+            return (
+                <div className="animate-fade-in">
+                    <div className="glass rounded-2xl shadow-xl p-6 mb-6">
+                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                            <div>
+                                <h2 className="text-3xl font-bold text-gray-800">Clientes</h2>
+                                <p className="text-gray-500 mt-1">Gestiona tu base de clientes y sus packs</p>
+                            </div>
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={() => setShowPackModal(true)}
+                                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl hover:from-green-600 hover:to-emerald-600 transition-all shadow-lg btn-ripple"
+                                >
+                                    <Icons.Package />
+                                    Crear Pack
+                                </button>
+                                <button
+                                    onClick={() => setShowModal(true)}
+                                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg btn-ripple"
+                                >
+                                    <Icons.Plus />
+                                    Nuevo Cliente
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="glass rounded-xl overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead className="bg-gradient-to-r from-purple-50 to-pink-50">
+                                    <tr>
+                                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Nombre</th>
+                                        <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Contacto</th>
+                                        <th className="px-6 py-4 text-center text-sm font-semibold text-gray-700">Disponibles</th>
+                                        <th className="px-6 py-4 text-center text-sm font-semibold text-gray-700">Realizados</th>
+                                        <th className="px-6 py-4 text-center text-sm font-semibold text-gray-700">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200">
+                                    {clientes.map((cliente, index) => (
+                                        <tr 
+                                            key={cliente.id}
+                                            className={`hover:bg-purple-50 transition-colors animate-fade-in-delay-${(index % 3) + 1}`}
+                                        >
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-10 h-10 bg-gradient-to-br from-purple-400 to-pink-400 rounded-full flex items-center justify-center text-white font-bold">
+                                                        {cliente.nombre.charAt(0)}
+                                                    </div>
+                                                    <span className="font-medium text-gray-800">{cliente.nombre}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="text-sm text-gray-600">
+                                                    <p>📱 {cliente.telefono}</p>
+                                                    <p>📧 {cliente.email}</p>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <span className={`inline-flex items-center justify-center px-4 py-2 rounded-full font-bold text-lg ${
+                                                    (cliente.masajesDisponibles || 0) > 0 
+                                                        ? 'bg-green-100 text-green-700' 
+                                                        : 'bg-red-100 text-red-700'
+                                                }`}>
+                                                    {cliente.masajesDisponibles || 0}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <span className="inline-flex items-center justify-center w-12 h-12 bg-purple-100 text-purple-700 rounded-full font-bold">
+                                                    {cliente.totalMasajes || 0}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 text-center">
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <button
+                                                        onClick={() => verHistorial(cliente)}
+                                                        className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                                                    >
+                                                        <Icons.Eye />
+                                                        Ver
+                                                    </button>
+                                                    <button
+                                                        onClick={() => eliminarCliente(cliente.id)}
+                                                        className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+                                                        title="Eliminar cliente"
+                                                    >
+                                                        <Icons.X />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {clientes.length === 0 && (
+                            <div className="p-12 text-center">
+                                <div className="text-6xl mb-4">👥</div>
+                                <h3 className="text-xl font-bold text-gray-800 mb-2">No hay clientes registrados</h3>
+                                <p className="text-gray-600">Agrega tu primer cliente para comenzar</p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Modal para crear cliente */}
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="glass rounded-2xl p-6 max-w-md w-full animate-fade-in">
+                                <h3 className="text-2xl font-bold text-gray-800 mb-4">Nuevo Cliente</h3>
+                                <form onSubmit={handleSubmit} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Nombre Completo</label>
+                                        <input
+                                            type="text"
+                                            value={formData.nombre}
+                                            onChange={(e) => setFormData({...formData, nombre: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Teléfono</label>
+                                        <input
+                                            type="tel"
+                                            value={formData.telefono}
+                                            onChange={(e) => setFormData({...formData, telefono: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                        <input
+                                            type="email"
+                                            value={formData.email}
+                                            onChange={(e) => setFormData({...formData, email: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="flex gap-3 pt-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowModal(false)}
+                                            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:from-purple-600 hover:to-pink-600 transition-all btn-ripple"
+                                        >
+                                            Crear
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Modal para crear pack personalizado */}
+                    {showPackModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="glass rounded-2xl p-6 max-w-md w-full animate-fade-in">
+                                <h3 className="text-2xl font-bold text-gray-800 mb-4">📦 Crear Pack Personalizado</h3>
+                                <form onSubmit={handlePackSubmit} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Cliente</label>
+                                        <select
+                                            value={packData.clienteId}
+                                            onChange={(e) => setPackData({...packData, clienteId: e.target.value})}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        >
+                                            <option value="">Seleccionar cliente...</option>
+                                            {clientes.map(c => (
+                                                <option key={c.id} value={c.id}>{c.nombre}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Nombre del Pack</label>
+                                        <input
+                                            type="text"
+                                            value={packData.nombrePack}
+                                            onChange={(e) => setPackData({...packData, nombrePack: e.target.value})}
+                                            placeholder="Ej: Pack Premium, Pack Verano, etc."
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Cantidad de Masajes</label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            value={packData.cantidadMasajes}
+                                            onChange={(e) => setPackData({...packData, cantidadMasajes: e.target.value})}
+                                            placeholder="Ej: 6, 12, 24..."
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                                        <p className="text-xs text-blue-800">
+                                            💡 <strong>Tip:</strong> Podés crear packs con nombres personalizados como "Pack Relax 6", "Promo Invierno 12", "Pack Especial 24", etc.
+                                        </p>
+                                    </div>
+
+                                    <div className="flex gap-3 pt-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPackModal(false)}
+                                            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="flex-1 px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-lg hover:from-green-600 hover:to-emerald-600 transition-all btn-ripple"
+                                        >
+                                            Crear Pack
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Modal de Historial del Cliente */}
+                    {showHistorialModal && selectedCliente && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="glass rounded-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto animate-fade-in">
+                                <div className="flex items-center justify-between mb-6">
+                                    <h3 className="text-2xl font-bold text-gray-800">
+                                        Historial de {selectedCliente.nombre}
+                                    </h3>
+                                    <button
+                                        onClick={() => setShowHistorialModal(false)}
+                                        className="text-gray-500 hover:text-gray-700"
+                                    >
+                                        <Icons.X />
+                                    </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4 mb-6">
+                                    <div className="bg-green-50 rounded-lg p-4 text-center">
+                                        <p className="text-sm text-gray-600 mb-1">Disponibles</p>
+                                        <p className="text-3xl font-bold text-green-600">
+                                            {selectedCliente.masajesDisponibles || 0}
+                                        </p>
+                                    </div>
+                                    <div className="bg-purple-50 rounded-lg p-4 text-center">
+                                        <p className="text-sm text-gray-600 mb-1">Realizados</p>
+                                        <p className="text-3xl font-bold text-purple-600">
+                                            {selectedCliente.totalMasajes || 0}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* Packs Comprados */}
+                                <div className="mb-6">
+                                    <h4 className="font-semibold text-gray-800 mb-3">📦 Packs Comprados</h4>
+                                    <div className="space-y-2">
+                                        {getPacksDelCliente(selectedCliente.id).map(pack => {
+                                            const fechaCompra = pack.fechaCompra.toDate ? pack.fechaCompra.toDate() : new Date(pack.fechaCompra);
+                                            return (
+                                                <div key={pack.id} className="bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg p-4">
+                                                    <div className="flex items-center justify-between">
+                                                        <div>
+                                                            <p className="font-medium text-gray-800">{pack.nombrePack}</p>
+                                                            <p className="text-sm text-gray-600">
+                                                                {pack.cantidadMasajes} masajes
+                                                            </p>
+                                                            <p className="text-xs text-gray-500 mt-1">
+                                                                Comprado: {fechaCompra.toLocaleDateString('es-AR')}
+                                                            </p>
+                                                        </div>
+                                                        <div className="text-center">
+                                                            <span className="inline-flex items-center justify-center w-12 h-12 bg-green-100 text-green-700 rounded-full font-bold">
+                                                                {pack.cantidadMasajes}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                        {getPacksDelCliente(selectedCliente.id).length === 0 && (
+                                            <p className="text-center text-gray-500 py-4">No hay packs comprados</p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Turnos Realizados */}
+                                <div className="space-y-3">
+                                    <h4 className="font-semibold text-gray-800">Turnos Realizados</h4>
+                                    {getTurnosDelCliente(selectedCliente.id)
+                                        .sort((a, b) => {
+                                            const dateA = a.fecha.toDate ? a.fecha.toDate() : new Date(a.fecha);
+                                            const dateB = b.fecha.toDate ? b.fecha.toDate() : new Date(b.fecha);
+                                            return dateB - dateA;
+                                        })
+                                        .map(turno => {
+                                            const turnoDate = turno.fecha.toDate ? turno.fecha.toDate() : new Date(turno.fecha);
+                                            
+                                            return (
+                                                <div key={turno.id} className="bg-gray-50 rounded-lg p-4">
+                                                    <div className="flex items-center justify-between">
+                                                        <div>
+                                                            <p className="font-medium text-gray-800">
+                                                                {turnoDate.toLocaleDateString('es-AR')} - {turno.horaInicio}
+                                                            </p>
+                                                            <p className="text-sm text-gray-600">
+                                                                Duración: {turno.duracion} min
+                                                            </p>
+                                                        </div>
+                                                        <span className={turno.conAyuda ? 'badge badge-ayuda' : 'badge badge-solo'}>
+                                                            {turno.conAyuda ? 'Con Ayuda' : 'Solo'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    {getTurnosDelCliente(selectedCliente.id).length === 0 && (
+                                        <p className="text-center text-gray-500 py-8">No hay turnos registrados</p>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Vista de Estadísticas
+        function EstadisticasView({ turnos, masajistas, clientes }) {
+            const topMasajistas = [...masajistas]
+                .sort((a, b) => {
+                    const totalA = (a.masajesSolo || 0) + (a.masajesConAyuda || 0);
+                    const totalB = (b.masajesSolo || 0) + (b.masajesConAyuda || 0);
+                    return totalB - totalA;
+                })
+                .slice(0, 5);
+
+            const topClientes = [...clientes]
+                .sort((a, b) => (b.totalMasajes || 0) - (a.totalMasajes || 0))
+                .slice(0, 5);
+
+            const turnosEsteMes = turnos.filter(t => {
+                if (!t.fecha) return false;
+                const turnoDate = t.fecha.toDate ? t.fecha.toDate() : new Date(t.fecha);
+                const now = new Date();
+                return turnoDate.getMonth() === now.getMonth() && turnoDate.getFullYear() === now.getFullYear();
+            }).length;
+
+            const totalMasajes = masajistas.reduce((sum, m) => sum + (m.masajesSolo || 0) + (m.masajesConAyuda || 0), 0);
+
+            return (
+                <div className="animate-fade-in space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                        <div className="glass rounded-xl p-6 hover:shadow-xl transition-all animate-fade-in-delay-1">
+                            <div className="flex items-center justify-between mb-4">
+                                <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-blue-600 rounded-lg flex items-center justify-center text-white">
+                                    <Icons.Calendar />
+                                </div>
+                            </div>
+                            <p className="text-sm text-gray-600 font-medium">Turnos Este Mes</p>
+                            <p className="text-3xl font-bold text-gray-800 mt-2">{turnosEsteMes}</p>
+                        </div>
+
+                        <div className="glass rounded-xl p-6 hover:shadow-xl transition-all animate-fade-in-delay-2">
+                            <div className="flex items-center justify-between mb-4">
+                                <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-purple-600 rounded-lg flex items-center justify-center text-white">
+                                    <Icons.UserCheck />
+                                </div>
+                            </div>
+                            <p className="text-sm text-gray-600 font-medium">Total Masajistas</p>
+                            <p className="text-3xl font-bold text-gray-800 mt-2">{masajistas.length}</p>
+                        </div>
+
+                        <div className="glass rounded-xl p-6 hover:shadow-xl transition-all animate-fade-in-delay-3">
+                            <div className="flex items-center justify-between mb-4">
+                                <div className="w-12 h-12 bg-gradient-to-br from-pink-400 to-pink-600 rounded-lg flex items-center justify-center text-white">
+                                    <Icons.Users />
+                                </div>
+                            </div>
+                            <p className="text-sm text-gray-600 font-medium">Total Clientes</p>
+                            <p className="text-3xl font-bold text-gray-800 mt-2">{clientes.length}</p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="glass rounded-xl p-6">
+                            <h3 className="text-xl font-bold text-gray-800 mb-4">🏆 Top Masajistas</h3>
+                            <div className="space-y-3">
+                                {topMasajistas.map((masajista, index) => {
+                                    const total = (masajista.masajesSolo || 0) + (masajista.masajesConAyuda || 0);
+                                    return (
+                                        <div 
+                                            key={masajista.id}
+                                            className="flex items-center justify-between p-3 bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg hover:shadow-md transition-all"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-2xl font-bold text-purple-600">#{index + 1}</span>
+                                                <div>
+                                                    <p className="font-medium text-gray-800">{masajista.nombre}</p>
+                                                    <p className="text-xs text-gray-600">
+                                                        Solo: {masajista.masajesSolo || 0} | Ayuda: {masajista.masajesConAyuda || 0}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="text-2xl font-bold text-purple-600">{total}</p>
+                                                <p className="text-xs text-gray-500">masajes</p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                                {topMasajistas.length === 0 && (
+                                    <p className="text-center text-gray-500 py-8">No hay datos disponibles</p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="glass rounded-xl p-6">
+                            <h3 className="text-xl font-bold text-gray-800 mb-4">⭐ Clientes Frecuentes</h3>
+                            <div className="space-y-3">
+                                {topClientes.map((cliente, index) => (
+                                    <div 
+                                        key={cliente.id}
+                                        className="flex items-center justify-between p-3 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg hover:shadow-md transition-all"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-2xl font-bold text-blue-600">#{index + 1}</span>
+                                            <div>
+                                                <p className="font-medium text-gray-800">{cliente.nombre}</p>
+                                                <p className="text-xs text-gray-600">
+                                                    Disponibles: {cliente.masajesDisponibles || 0}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-2xl font-bold text-blue-600">{cliente.totalMasajes || 0}</p>
+                                            <p className="text-xs text-gray-500">realizados</p>
+                                        </div>
+                                    </div>
+                                ))}
+                                {topClientes.length === 0 && (
+                                    <p className="text-center text-gray-500 py-8">No hay datos disponibles</p>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
